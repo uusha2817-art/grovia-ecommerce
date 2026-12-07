@@ -7,12 +7,15 @@ from fastapi.staticfiles import StaticFiles
 from app.config import settings
 from app.init_db import init_tables
 from app.routers import admin, auth, cart, categories, orders, products, users
+from app.seed import seed_if_empty
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Safely create any missing tables on startup (never drops or resets existing data)
     init_tables()
+    # Populate initial 8 categories and 26 products only if categories table is empty
+    seed_if_empty()
     yield
 
 

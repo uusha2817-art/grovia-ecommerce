@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 import pymysql
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -125,16 +125,20 @@ def ensure_mysql_database():
     if ssl_args:
         connect_kwargs["ssl"] = ssl_args
 
-    conn = pymysql.connect(**connect_kwargs)
     try:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
-                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-            )
-        conn.commit()
-    finally:
-        conn.close()
+        conn = pymysql.connect(**connect_kwargs)
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(
+                    f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
+                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+                )
+            conn.commit()
+        finally:
+            conn.close()
+    except pymysql.err.OperationalError:
+        # Managed databases (e.g. TiDB Cloud) may pre-create the database without CREATE privilege
+        pass
 
 
 def seed_database(db: Session) -> None:
@@ -207,6 +211,19 @@ def seed_database(db: Session) -> None:
         )
 
     db.commit()
+
+
+def seed_if_empty() -> bool:
+    """Populate initial categories, products, and users only when categories table is empty."""
+    db = SessionLocal()
+    try:
+        cat_count = db.scalar(select(func.count(Category.id))) or 0
+        if cat_count > 0:
+            return False
+        seed_database(db)
+        return True
+    finally:
+        db.close()
 
 
 def init_and_seed() -> None:
