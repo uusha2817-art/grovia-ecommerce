@@ -11,6 +11,9 @@ def _build_engine():
         kwargs["connect_args"] = {"check_same_thread": False}
     else:
         kwargs["pool_recycle"] = 3600
+        ssl_args = settings.mysql_ssl_args()
+        if ssl_args:
+            kwargs["connect_args"] = {"ssl": ssl_args}
     return create_engine(url, **kwargs)
 
 

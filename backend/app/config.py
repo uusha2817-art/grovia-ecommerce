@@ -14,6 +14,7 @@ class Settings:
     DB_USER: str = os.getenv("DB_USER", "root")
     DB_PASSWORD: str = os.getenv("DB_PASSWORD", "")
     DB_NAME: str = os.getenv("DB_NAME", "grovia_db")
+    DB_SSL_CA: str = os.getenv("DB_SSL_CA", "").strip()
 
     JWT_SECRET: str = os.getenv("JWT_SECRET", "grovia-dev-secret-change-in-production")
     JWT_ALGORITHM: str = os.getenv("JWT_ALGORITHM", "HS256")
@@ -36,8 +37,10 @@ class Settings:
 
     @property
     def database_url(self) -> str:
-        override = os.getenv("DATABASE_URL")
+        override = os.getenv("DATABASE_URL", "").strip()
         if override:
+            if override.startswith("mysql://"):
+                return "mysql+pymysql://" + override[len("mysql://") :]
             return override
         user = quote_plus(self.DB_USER)
         password = quote_plus(self.DB_PASSWORD)
@@ -45,6 +48,14 @@ class Settings:
             f"mysql+pymysql://{user}:{password}@{self.DB_HOST}:{self.DB_PORT}"
             f"/{self.DB_NAME}?charset=utf8mb4"
         )
+
+    def mysql_ssl_args(self) -> dict | None:
+        if not self.DB_SSL_CA:
+            return None
+        ca_path = Path(self.DB_SSL_CA)
+        if not ca_path.is_absolute():
+            ca_path = BASE_DIR / ca_path
+        return {"ca": str(ca_path)}
 
 
 settings = Settings()

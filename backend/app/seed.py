@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pymysql
 from sqlalchemy import select
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -111,17 +112,24 @@ PRODUCTS_DATA = [
 def ensure_mysql_database():
     if not settings.database_url.startswith("mysql"):
         return
-    conn = pymysql.connect(
-        host=settings.DB_HOST,
-        port=settings.DB_PORT,
-        user=settings.DB_USER,
-        password=settings.DB_PASSWORD,
-        charset="utf8mb4",
-    )
+    parsed = make_url(settings.database_url)
+    db_name = parsed.database or settings.DB_NAME
+    connect_kwargs = {
+        "host": parsed.host or settings.DB_HOST,
+        "port": parsed.port or settings.DB_PORT,
+        "user": parsed.username or settings.DB_USER,
+        "password": parsed.password if parsed.password is not None else settings.DB_PASSWORD,
+        "charset": "utf8mb4",
+    }
+    ssl_args = settings.mysql_ssl_args()
+    if ssl_args:
+        connect_kwargs["ssl"] = ssl_args
+
+    conn = pymysql.connect(**connect_kwargs)
     try:
         with conn.cursor() as cursor:
             cursor.execute(
-                f"CREATE DATABASE IF NOT EXISTS `{settings.DB_NAME}` "
+                f"CREATE DATABASE IF NOT EXISTS `{db_name}` "
                 "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
             )
         conn.commit()

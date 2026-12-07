@@ -1,9 +1,20 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
+from app.init_db import init_tables
 from app.routers import admin, auth, cart, categories, orders, products, users
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Safely create any missing tables on startup (never drops or resets existing data)
+    init_tables()
+    yield
+
 
 app = FastAPI(
     title="Grovia Mobile Grocery API",
@@ -11,6 +22,7 @@ app = FastAPI(
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
